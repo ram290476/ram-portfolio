@@ -6,10 +6,15 @@
    then stays on "Booking opens soon."
    cfBeaconToken: the Cloudflare Web Analytics site token (public).
    clarityProjectId: the Microsoft Clarity project ID (public).
-   Leave either empty and analytics.js does not load that service. */
+   Leave either empty and analytics.js does not load that service.
+   askApi: origin of the Ask worker (ask-worker/), with no path, for example
+     "https://ask.ram.vellamsetti.com". When set, Ask Ram sends questions there
+     and Claude writes the answers. The Anthropic API key stays in the Worker.
+     Leave it empty to keep the keyword-only guide. */
 window.PORTFOLIO = {
   bookingApi: "",
   turnstileSiteKey: "",
   cfBeaconToken: "c2f6bb4454a84e7192eb1c76274354a1", // gitleaks:allow (public beacon token, shown in every page)
-  clarityProjectId: ""
+  clarityProjectId: "",
+  askApi: ""
 };

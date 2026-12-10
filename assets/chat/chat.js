@@ -119,6 +119,37 @@ function preferHandWritten(note, ranked, wordCount) {
   const noteCloser = note.questionSimilarity >= curated.questionSimilarity + 0.2 && note.score > curated.score;
   return noteCloser ? note : curated;
 }
+// Claude answers, when config.js names the Ask worker. Empty askApi keeps the
+// keyword guide only, and nothing leaves the browser.
+export function askApiOrigin(config) {
+  const value = String(config?.askApi || "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(value) ? value : "";
+}
+export async function askRemote(api, question, earlier = [], fetchImpl = globalThis.fetch) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetchImpl(`${api}/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "omit",
+      signal: controller.signal,
+      body: JSON.stringify({
+        question,
+        history: earlier.slice(-3).map((turn) => ({ question: String(turn.question || "").slice(0, 500), answer: String(turn.answer || "").slice(0, 1500) }))
+      })
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data || typeof data.answer !== "string" || !data.answer.trim()) return null;
+    const link = typeof data.link === "string" && SAFE_LINK.test(data.link) ? data.link : undefined;
+    return { kind: data.kind === "privacy" ? "privacy" : "answer", answer: data.answer.trim().slice(0, 2000), link, topic: typeof data.topic === "string" ? data.topic.slice(0, 120) : undefined };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export function replyTo(question, retrieve) {
   if (isSensitive(question)) return { kind: "privacy", answer: PRIVACY_REPLY };
   if (/^(?:hi|hello|hey|good (?:morning|afternoon|evening))[!.\s]*$/i.test(question.trim())) {
@@ -151,7 +182,16 @@ function setupWidget() {
   const history = createHistory();
   let restored = false;
   const clearButton = root.querySelector("[data-chat-clear]");
-  const GREETING = "Hello. I’m a small portfolio guide, not a generative model. Ask about Ram’s experience, projects, or skills. I only use the public page.";
+  const askApi = askApiOrigin(globalThis.PORTFOLIO);
+  const GREETING = askApi
+    ? "Hello. I’m a portfolio guide whose answers are written by Claude, an AI model, using only the public portfolio. Ask about Ram’s experience, projects, or skills."
+    : "Hello. I’m a small portfolio guide, not a generative model. Ask about Ram’s experience, projects, or skills. I only use the public page.";
+  if (askApi) {
+    const description = root.querySelector("#portfolio-chat-description");
+    if (description) description.textContent = "Public portfolio facts. Answers written by Claude.";
+    const note = root.querySelector(".chat-note");
+    if (note) note.textContent = "Your questions go to Claude (Anthropic) to write each answer. Your chat history is saved only in this browser.";
+  }
   async function load() {
     if (retrieve) return retrieve;
     if (!pending) {
@@ -260,12 +300,22 @@ function setupWidget() {
     root.querySelectorAll("[data-chat-question]").forEach((chip) => { chip.disabled = true; });
     addMessage(text, "visitor");
     input.value = "";
-    status.textContent = "Looking through the public portfolio…";
+    status.textContent = askApi ? "Asking Claude about the public portfolio…" : "Looking through the public portfolio…";
     try {
-      const answer = isSensitive(text) ? replyTo(text, () => null) : replyTo(text, await load());
+      const earlier = history.messages();
+      let answer = replyTo(text, () => null);
+      let note = "";
+      if (answer.kind !== "privacy" && answer.kind !== "greeting") {
+        const remote = askApi && !/\bas[- ]of\b/i.test(text) ? await askRemote(askApi, text, earlier) : null;
+        if (remote) answer = remote;
+        else {
+          answer = replyTo(text, await load());
+          if (askApi) note = "Claude couldn’t answer just now, so this came from the keyword guide.";
+        }
+      }
       addMessage(answer.answer, "guide", answer.link);
       history.append({ question: text, answer: answer.answer, sources: answer.topic ? [answer.topic] : [], link: answer.link });
-      status.textContent = "";
+      status.textContent = note;
     } catch {
       addMessage("The guide could not load right now. Please try again, or read the sections on this page.", "guide");
       status.textContent = "No answer was guessed.";
