@@ -1,54 +1,56 @@
-/* Google Analytics 4 for the portfolio.
-   Loads only when config.js sets window.PORTFOLIO.gaMeasurementId to a GA4
-   Measurement ID such as "G-ABC123XYZ". With an empty ID nothing loads.
-   Visitors whose browser sends Global Privacy Control or Do Not Track are not
-   counted, and the local test server (localhost) never loads the tag.
-   Events carry only section ids and link types. Chat questions, booking form
-   fields, and other typed text are never sent. */
+/* Site analytics: Cloudflare Web Analytics and Microsoft Clarity.
+   Both are off until config.js sets their public IDs:
+     cfBeaconToken     Cloudflare Web Analytics site token (page views, referrers,
+                       countries; no cookies)
+     clarityProjectId  Microsoft Clarity project ID (heatmaps, scroll depth,
+                       session recordings; sets cookies)
+   Clarity is skipped for visitors whose browser sends Global Privacy Control or
+   Do Not Track. Nothing loads on localhost, so the local tests never call out.
+   The chat panel and the booking form carry data-clarity-mask="True" in
+   index.html, so their text is masked in recordings. Custom Clarity events
+   carry only link types, never typed text. */
 (function () {
   var settings = window.PORTFOLIO || {};
-  var id = String(settings.gaMeasurementId || "").trim();
-  if (!/^G-[A-Z0-9]{4,}$/.test(id)) return;
+  var cfToken = String(settings.cfBeaconToken || "").trim();
+  var clarityId = String(settings.clarityProjectId || "").trim();
 
-  var nav = window.navigator || {};
-  if (nav.globalPrivacyControl === true) return;
-  if (nav.doNotTrack === "1" || window.doNotTrack === "1") return;
   var host = window.location.hostname;
   if (host === "localhost" || host === "127.0.0.1" || host === "") return;
 
-  window.dataLayer = window.dataLayer || [];
-  function gtag() { window.dataLayer.push(arguments); }
-  window.gtag = gtag;
-  gtag("js", new Date());
-  gtag("config", id, { anonymize_ip: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+  var nav = window.navigator || {};
+  var optedOut = nav.globalPrivacyControl === true || nav.doNotTrack === "1" || window.doNotTrack === "1";
+  var loaded = false;
 
-  var script = document.createElement("script");
-  script.async = true;
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
-  document.head.appendChild(script);
-
-  var note = document.querySelector("[data-analytics-note]");
-  if (note) note.hidden = false;
-
-  function track(name, params) {
-    try { gtag("event", name, params || {}); } catch (e) {}
+  if (/^[A-Za-z0-9]{16,64}$/.test(cfToken)) {
+    var beacon = document.createElement("script");
+    beacon.defer = true;
+    beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+    beacon.setAttribute("data-cf-beacon", JSON.stringify({ token: cfToken }));
+    document.head.appendChild(beacon);
+    loaded = true;
   }
 
-  // Which sections people actually read: one event per section per visit.
-  if ("IntersectionObserver" in window) {
-    var seen = {};
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var sectionId = entry.target.id;
-        if (!entry.isIntersecting || seen[sectionId]) return;
-        seen[sectionId] = true;
-        observer.unobserve(entry.target);
-        track("section_view", { section_id: sectionId });
-      });
-    }, { threshold: 0.4 });
-    document.querySelectorAll("main section[id]").forEach(function (section) {
-      observer.observe(section);
-    });
+  var clarityOn = false;
+  if (!optedOut && /^[a-z0-9]{6,20}$/i.test(clarityId)) {
+    window.clarity = window.clarity || function () {
+      (window.clarity.q = window.clarity.q || []).push(arguments);
+    };
+    var tag = document.createElement("script");
+    tag.async = true;
+    tag.src = "https://www.clarity.ms/tag/" + encodeURIComponent(clarityId);
+    document.head.appendChild(tag);
+    clarityOn = true;
+    loaded = true;
+  }
+
+  if (loaded) {
+    var note = document.querySelector("[data-analytics-note]");
+    if (note) note.hidden = false;
+  }
+  if (!clarityOn) return;
+
+  function track(name) {
+    try { window.clarity("event", name); } catch (e) {}
   }
 
   function linkMethod(link) {
@@ -62,12 +64,13 @@
     return "other";
   }
 
+  // Clarity events make recordings filterable, for example "sessions that booked a call".
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || typeof target.closest !== "function") return;
     if (target.closest("[data-chat-open]")) { track("chat_open"); return; }
     if (target.closest("[data-slides-open]")) { track("slides_open"); return; }
     var link = target.closest("#contact a[href]");
-    if (link) track("contact_click", { method: linkMethod(link) });
+    if (link) track("contact_" + linkMethod(link));
   }, true);
 })();

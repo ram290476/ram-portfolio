@@ -4,10 +4,12 @@
    turnstileSiteKey: the Turnstile site key (public). The secret key stays in the Worker.
    Leave bookingApi empty until the Worker is deployed. The Book a call section
    then stays on "Booking opens soon."
-   gaMeasurementId: the Google Analytics 4 Measurement ID (public), for example
-     "G-ABC123XYZ". Leave it empty and analytics.js loads nothing. */
+   cfBeaconToken: the Cloudflare Web Analytics site token (public).
+   clarityProjectId: the Microsoft Clarity project ID (public).
+   Leave either empty and analytics.js does not load that service. */
 window.PORTFOLIO = {
   bookingApi: "",
   turnstileSiteKey: "",
-  gaMeasurementId: ""
+  cfBeaconToken: "",
+  clarityProjectId: ""
 };
