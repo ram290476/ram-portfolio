@@ -10,6 +10,6 @@
 window.PORTFOLIO = {
   bookingApi: "",
   turnstileSiteKey: "",
-  cfBeaconToken: "c2f6bb4454a84e7192eb1c76274354a1",
+  cfBeaconToken: "c2f6bb4454a84e7192eb1c76274354a1", // gitleaks:allow (public beacon token, shown in every page)
   clarityProjectId: ""
 };
