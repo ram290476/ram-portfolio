@@ -19,7 +19,7 @@
 
   var nav = window.navigator || {};
   var optedOut = nav.globalPrivacyControl === true || nav.doNotTrack === "1" || window.doNotTrack === "1";
-  var loaded = false;
+  var cfOn = false;
 
   if (/^[A-Za-z0-9]{16,64}$/.test(cfToken)) {
     var beacon = document.createElement("script");
@@ -27,7 +27,7 @@
     beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
     beacon.setAttribute("data-cf-beacon", JSON.stringify({ token: cfToken }));
     document.head.appendChild(beacon);
-    loaded = true;
+    cfOn = true;
   }
 
   var clarityOn = false;
@@ -40,12 +40,17 @@
     tag.src = "https://www.clarity.ms/tag/" + encodeURIComponent(clarityId);
     document.head.appendChild(tag);
     clarityOn = true;
-    loaded = true;
   }
 
-  if (loaded) {
-    var note = document.querySelector("[data-analytics-note]");
-    if (note) note.hidden = false;
+  var clarityListed = /^[a-z0-9]{6,20}$/i.test(clarityId);
+  function reveal(selector) {
+    var el = document.querySelector(selector);
+    if (el) el.hidden = false;
+  }
+  if (cfOn || clarityListed) {
+    reveal("[data-analytics-note]");
+    if (cfOn) reveal("[data-analytics-cf]");
+    if (clarityListed) reveal("[data-analytics-clarity]");
   }
   if (!clarityOn) return;
 
