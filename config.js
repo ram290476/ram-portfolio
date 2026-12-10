@@ -10,6 +10,6 @@
 window.PORTFOLIO = {
   bookingApi: "",
   turnstileSiteKey: "",
-  cfBeaconToken: "",
+  cfBeaconToken: "c2f6bb4454a84e7192eb1c76274354a1",
   clarityProjectId: ""
 };
