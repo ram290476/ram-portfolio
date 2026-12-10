@@ -17,7 +17,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: booking-worker/package-lock.json
+          cache-dependency-path: |
+            booking-worker/package-lock.json
+            ask-worker/package-lock.json
 
       - name: Install poppler and exiftool
         run: sudo apt-get update && sudo apt-get install -y poppler-utils libimage-exiftool-perl
@@ -25,6 +27,10 @@ jobs:
       - name: Worker unit tests
         working-directory: booking-worker
         run: npm ci && npm test
+
+      - name: Ask worker unit tests
+        working-directory: ask-worker
+        run: npm ci && npm test && npm run typecheck
 
       - name: Privacy scan
         run: bash scripts/privacy-scan.sh
@@ -46,7 +52,7 @@ jobs:
         run: node scripts/check-links.mjs
 
       - name: Site unit tests
-        run: node --test tests/preview-chat.test.mjs tests/chat-history.test.mjs tests/prefs.test.mjs tests/durations.test.mjs tests/vault-kb.test.mjs tests/sync-vault-kb.test.mjs tests/public-surface.test.mjs
+        run: node --test tests/ask-remote.test.mjs tests/preview-chat.test.mjs tests/chat-history.test.mjs tests/prefs.test.mjs tests/durations.test.mjs tests/vault-kb.test.mjs tests/sync-vault-kb.test.mjs tests/public-surface.test.mjs
 
       - name: Accessibility checks
         run: |
